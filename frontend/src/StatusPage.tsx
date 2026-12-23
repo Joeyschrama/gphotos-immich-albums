@@ -17,22 +17,23 @@ function Preview({ preview }: { preview: NonNullable<Status["preview"]> }) {
   const created = albums.filter((a) => a.new).length;
   const added = albums.reduce((total, a) => total + (a.add ?? 0), 0);
   const unknown = albums.some((a) => a.add === null);
+  const listed = albums.filter((a) => a.new || a.add !== null); // the others may well have nothing new
   return (
     <section className="panel">
       <h2>Preview of {when(preview.time)}</h2>
       <p>
         {!albums.length
           ? "A run would change nothing."
-          : `A run would create ${created} ${created === 1 ? "album" : "albums"} and add ${unknown ? "at least " : ""}${count(added)} ${added === 1 ? "photo" : "photos"}.`}
+          : `A run would create ${created} ${created === 1 ? "album" : "albums"} and add ${unknown && added ? "at least " : ""}${unknown && !added ? "an unknown number of" : count(added)} ${added === 1 ? "photo" : "photos"}.`}
         {failed > 0 && <span className="bad"> {failed} {failed === 1 ? "album" : "albums"} could not be checked.</span>}
       </p>
-      {albums.length > 0 && (
+      {listed.length > 0 && (
         <ul className="changes">
-          {albums.map((a, i) => (
+          {listed.map((a, i) => (
             <li key={i}>
               <span>{a.title}</span>
               <span className="muted">
-                {a.new ? `new album, ${count(a.matched)} photos` : a.add === null ? `${count(a.matched)} matched` : `${count(a.add)} to add`}
+                {a.new ? `new album, ${count(a.matched)} photos` : `${count(a.add ?? 0)} to add`}
               </span>
             </li>
           ))}
