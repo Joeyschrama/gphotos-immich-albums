@@ -1,5 +1,7 @@
 services:
   sync:
+    # `docker compose pull` fetches the released image, `docker compose build` builds this checkout instead
+    image: ghcr.io/creativesz/gphotos-immich-albums:latest
     build: .
     restart: unless-stopped
     # Lets the container reach an Immich that only listens on 127.0.0.1 (Linux).

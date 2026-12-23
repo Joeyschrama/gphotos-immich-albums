@@ -1,9 +1,51 @@
-import { useEffect, useState } from "react";
-import { Album, api, Status } from "./api";
+import { Fragment, useEffect, useState } from "react";
+import { age, Album, api, Status } from "./api";
 
 const when = (seconds: number) =>
   new Date(seconds * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const count = (n: number) => n.toLocaleString();
+const day = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+
+function session({ uploaded, signed_out_since: ended }: Status["session"]) {
+  if (ended !== null && (uploaded === null || ended >= uploaded)) return "Google session: ended, upload new cookies";
+  return uploaded === null ? null : `Google session: active, cookies ${age(Date.now() / 1000 - uploaded)} old`;
+}
+
+function Preview({ preview }: { preview: NonNullable<Status["preview"]> }) {
+  const { albums, failed } = preview;
+  const created = albums.filter((a) => a.new).length;
+  const added = albums.reduce((total, a) => total + (a.add ?? 0), 0);
+  const unknown = albums.some((a) => a.add === null);
+  return (
+    <section className="panel">
+      <h2>Preview of {when(preview.time)}</h2>
+      <p>
+        {!albums.length
+          ? "A run would change nothing."
+          : `A run would create ${created} ${created === 1 ? "album" : "albums"} and add ${unknown ? "at least " : ""}${count(added)} ${added === 1 ? "photo" : "photos"}.`}
+        {failed > 0 && <span className="bad"> {failed} {failed === 1 ? "album" : "albums"} could not be checked.</span>}
+      </p>
+      {albums.length > 0 && (
+        <ul className="changes">
+          {albums.map((a, i) => (
+            <li key={i}>
+              <span>{a.title}</span>
+              <span className="muted">
+                {a.new ? `new album, ${count(a.matched)} photos` : a.add === null ? `${count(a.matched)} matched` : `${count(a.add)} to add`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {unknown && (
+        <p className="muted">
+          To see how many photos existing albums would gain, give the API key the <code>asset.read</code> permission.
+        </p>
+      )}
+    </section>
+  );
+}
 
 export function StatusPage({ status, refresh }: { status: Status; refresh: () => void }) {
   const [error, setError] = useState("");
@@ -20,6 +62,7 @@ export function StatusPage({ status, refresh }: { status: Status; refresh: () =>
     : !last ? ["busy", "Not run yet"] : last.ok ? ["good", "Working"] : ["bad", "Not working"];
   const synced = albums.filter((a) => a.enabled);
   const found = synced.reduce((total, a) => total + (a.found ?? 0), 0);
+  const google = session(status.session);
 
   return (
     <>
@@ -46,6 +89,7 @@ export function StatusPage({ status, refresh }: { status: Status; refresh: () =>
             Last run: {last ? when(last.time) : "never"}
             <br />
             Next run: {status.next_run && status.configured ? when(status.next_run) : "not planned"}
+            {google && <><br />{google}</>}
           </p>
           <div className="row">
             <button disabled={!status.configured || !!running} onClick={() => start("preview")}
@@ -59,15 +103,19 @@ export function StatusPage({ status, refresh }: { status: Status; refresh: () =>
         </div>
         <p role="alert" className="bad">{error}</p>
       </section>
+      {status.preview && !running && <Preview preview={status.preview} />}
       <section className="panel">
         <h2>Recent messages</h2>
         {status.messages.length === 0 && <p className="muted">Nothing since the last restart.</p>}
         <ul className="messages">
           {status.messages.map((m, i) => (
-            <li key={i} className={m.level === "INFO" ? "" : "bad"}>
-              <time>{new Date(m.time * 1000).toLocaleTimeString()}</time>
-              <span>{m.text}</span>
-            </li>
+            <Fragment key={i}>
+              {(i === 0 || day(m.time) !== day(status.messages[i - 1].time)) && <li className="day">{day(m.time)}</li>}
+              <li className={m.level === "INFO" ? "" : "bad"}>
+                <time>{new Date(m.time * 1000).toLocaleTimeString()}</time>
+                <span>{m.text}</span>
+              </li>
+            </Fragment>
           ))}
         </ul>
       </section>

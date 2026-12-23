@@ -121,6 +121,11 @@ function App() {
         {page === "albums" && <Albums running={status.running} />}
         {page === "settings" && <SettingsPage />}
       </main>
+      <footer className="wrap muted">
+        <a href="https://github.com/Creativesz/gphotos-immich-albums" target="_blank" rel="noreferrer">
+          Version {status.version} on GitHub
+        </a>
+      </footer>
     </>
   );
 }

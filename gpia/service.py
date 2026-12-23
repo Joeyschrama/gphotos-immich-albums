@@ -13,6 +13,7 @@ FULL_EVERY = 24 * 3600
 SUMMARY_EVERY = {"daily": 24 * 3600, "weekly": 7 * 24 * 3600}
 KEEP_HISTORY = 90 * 24 * 3600
 REFRESH_EVERY = 9 * 60  # Google refuses more than about one refresh a minute
+RETRY_SIGN_IN = 10 * 60  # a single failed sign-in may be a hiccup, so look again before giving up
 log = logging.getLogger("sync")
 
 
@@ -74,12 +75,16 @@ class Runner:
                 if forced or self.clock() >= self.next_run:
                     self.requested.discard("sync")
                     self.safely(full=forced)
-                    self.next_run = self.clock() + self.settings.get()["interval_minutes"] * 60
+                    self.next_run = self.clock() + self.wait_after_run()
                     continue
                 self.keep_alive()
                 self.wake.wait(max(1, min(self.next_run, self.next_refresh) - self.clock()))
             else:
                 self.wake.wait(30)
+
+    def wait_after_run(self):
+        wait = self.settings.get()["interval_minutes"] * 60
+        return min(wait, RETRY_SIGN_IN) if self.state.get().get("signin_failures") == 1 else wait
 
     def keep_alive(self):
         """Refresh the Google session between runs. Same thread as the runs, so the files do not clash."""
@@ -128,29 +133,39 @@ class Runner:
         versions = state.setdefault("albums", {})
         full = full or preview or not info or started - state.get("last_full", 0) >= FULL_EVERY
         error, signed_out, failures = None, False, 0
-        stats = collections.Counter()
+        stats, plan = collections.Counter(), []
+        signed_in, not_signed_in = False, False
         try:
             google = self.google(str(self.cookies_file))
+            signed_in = True
             failures = sync.sync_once(google, self.immich(settings["immich_url"], settings["immich_api_key"]),
                                       dict(versions) if preview else versions, full, self.choose, preview, info,
-                                      settings.get("follow_renames", False), stats)
+                                      settings.get("follow_renames", False), stats, plan)
             google.save_cookies()
             if failures:
                 error = f"{failures} album(s) failed, see the messages"
-            elif full and not preview:
+            if full and not preview:  # a failed album is retried on every run anyway
                 state["last_full"] = started
+            if preview:
+                state["preview"] = {"time": started, "albums": plan, "failed": failures}
         except Exception as problem:
-            error, signed_out = str(problem), isinstance(problem, sync.NotSignedIn)
+            error, not_signed_in = str(problem), isinstance(problem, sync.NotSignedIn)
             log.error("Run failed: %s", problem)
         else:
             log.info("%s done, %d failed albums", "Preview" if preview else "Full run" if full else "Run", failures)
         state["immich_url"] = settings["immich_url"]
         if not preview:
+            if not_signed_in:  # only the second time in a row counts as signed out
+                state["signin_failures"] = state.get("signin_failures", 0) + 1
+                state.setdefault("signin_failed_since", started)
+                signed_out = state["signin_failures"] >= 2
+                if signed_out:
+                    state.setdefault("signed_out_since", state["signin_failed_since"])
+            elif signed_in:
+                for name in ("signin_failures", "signin_failed_since", "signed_out_since"):
+                    state.pop(name, None)
+            state.pop("preview", None)  # outdated by this run
             state["last_run"] = {"time": started, "ok": error is None, "error": error, "signed_out": signed_out}
-            if signed_out:
-                state.setdefault("signed_out_since", started)
-            elif error is None:
-                state.pop("signed_out_since", None)
             self.record(started, error, failures, stats)
             self.report(state, settings["smtp"], store.mail_options(settings))
             self.summarise(state, settings["smtp"], store.mail_options(settings))

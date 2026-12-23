@@ -32,10 +32,13 @@ class FakeGoogle:
 class FakeImmich:
     def __init__(self, files, albums=None, trashed=()):
         self.files, self._albums, self.trashed = files, dict(albums or {}), trashed
-        self.created, self.added, self.renamed = [], {}, []
+        self.created, self.added, self.renamed, self.unreadable = [], {}, [], False
 
     def albums(self):
-        return dict(self._albums)
+        return {i: n for n, i in self._albums.items()}
+
+    def album_assets(self, album_id):
+        return None if self.unreadable else set(self.added.get(album_id, []))
 
     def find(self, checksums):
         known = {sha(n): n for n in self.files}
@@ -109,6 +112,37 @@ class SyncTest(unittest.TestCase):
             run(FakeGoogle([], {}), FakeImmich([]))
 
 
+    def test_items_without_a_checksum_are_skipped(self):
+        class Odd(FakeGoogle):
+            def items(self, album_key):
+                return super().items(album_key) + [{"dedup_key": None}, {"dedup_key": "abc"}]
+
+        immich = FakeImmich(["a"])
+        self.assertEqual(run(Odd([album("k", "Trip", 3)], {"k": ["a"]}), immich), 0)
+        self.assertEqual(immich.added, {"id-Trip": ["a"]})
+        self.assertEqual(run(Odd([album("k", "Trip", 2)], {"k": []}), immich), 1)  # nothing usable at all
+
+    def test_keeps_using_an_album_renamed_in_immich(self):
+        immich, info, state = FakeImmich(["a"]), {}, {}
+        google = FakeGoogle([album("k", "Trip", 1)], {"k": ["a"]})
+        sync.sync_once(google, immich, state, True, lambda a: True, False, info)
+        immich.rename("id-Trip", "Mine")
+        sync.sync_once(google, immich, state, True, lambda a: True, False, info)
+        self.assertEqual((immich.created, info["k"]["link"]), (["Trip"], {"id": "id-Trip", "name": "Trip"}))
+
+    def test_preview_lists_what_would_change_and_info_what_is_missing(self):
+        immich, info, plan = FakeImmich(["a", "b"], {"Old": "old"}), {}, []
+        immich.added = {"old": ["a"]}
+        google = FakeGoogle([album("1", "Old", 2), album("2", "New", 2)], {"1": ["a", "b"], "2": ["a", "x"]})
+        sync.sync_once(google, immich, {}, True, lambda a: True, True, info, plan=plan)
+        self.assertEqual(plan, [{"title": "Old", "new": False, "add": 1, "matched": 2},
+                                {"title": "New", "new": True, "add": 1, "matched": 1}])
+        self.assertEqual((len(info["2"]["missing"]), info["1"]["missing"], immich.created), (1, [], []))
+        immich.unreadable, plan = True, []
+        sync.sync_once(google, immich, {}, True, lambda a: True, True, info, plan=plan)
+        self.assertEqual(plan[0]["add"], None)
+
+
 class RenameTest(unittest.TestCase):
     def setUp(self):
         self.immich, self.state, self.info = FakeImmich(["a", "b"]), {}, {}
@@ -161,7 +195,8 @@ class ParseTest(unittest.TestCase):
     def test_parsers(self):
         row = ["k", None, {"72930366": [None, "Trip", [0, 0, 0, 0, 0, 0, 0, 0, 0, 7], 2]}]
         self.assertEqual(sync.parse_albums([[row], "next"]), ([album("k", "Trip", 2, 7)], "next"))
-        self.assertEqual(sync.parse_items([None, [["m", [], 1, key("a")]], None]), ([{"dedup_key": key("a")}], None))
+        self.assertEqual(sync.parse_items([None, [["m", [], 1, key("a")]], None]),
+                         ([{"dedup_key": key("a"), "media_key": "m", "time": 1}], None))
         self.assertEqual(sync.sha1_hex(key("a")), sha("a"))
         line = json.dumps([["wrb.fr", "x", json.dumps([1])]])
         self.assertEqual(sync.parse_response(")]}'\n\n12\n" + line), [1])

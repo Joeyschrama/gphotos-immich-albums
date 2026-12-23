@@ -18,6 +18,30 @@ const SORTS = {
   "ratio-high": { label: "Found: highest share first", order: byRatio(-1) },
 };
 
+function Missing({ album }: { album: Album }) {
+  const total = (album.total ?? 0) - (album.found ?? 0);
+  return (
+    <details>
+      <summary>{total} not in Immich (or in its trash)</summary>
+      <ul>
+        {album.missing.map((m, i) => {
+          const taken = m.time ? new Date(m.time).toLocaleString() : "Unknown date";
+          return (
+            <li key={m.key ?? i}>
+              {m.key ? (
+                <a href={`https://photos.google.com/album/${album.key}/photo/${m.key}`} target="_blank" rel="noreferrer">
+                  {taken}
+                </a>
+              ) : taken}
+            </li>
+          );
+        })}
+      </ul>
+      {total > album.missing.length && <p className="muted">Only the newest {album.missing.length} are listed.</p>}
+    </details>
+  );
+}
+
 export function Albums({ running }: { running: string | null }) {
   const [albums, setAlbums] = useState<Album[]>();
   const [search, setSearch] = useState("");
@@ -68,10 +92,11 @@ export function Albums({ running }: { running: string | null }) {
               <input type="checkbox" checked={a.enabled} onChange={(e) => set([a.key], e.target.checked)} />
               <span>{a.title}</span>
             </label>
-            <span className={a.error ? "bad" : "muted"}>
-              {a.error ?? (!a.enabled ? "skipped" : a.found == null ? "not checked yet" : `${a.found} of ${a.total} found`)}
+            <span className={a.error && a.enabled ? "bad" : "muted"}>
+              {!a.enabled ? "skipped" : a.error ?? (a.found == null ? "not checked yet" : `${a.found} of ${a.total} found`)}
             </span>
             {a.enabled && !!a.total && <meter min={0} max={a.total} value={a.found ?? 0} aria-hidden="true" />}
+            {a.enabled && a.missing.length > 0 && <Missing album={a} />}
           </li>
         ))}
       </ul>

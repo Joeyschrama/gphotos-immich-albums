@@ -17,6 +17,12 @@ export type Status = {
   last_run: Run | null;
   next_run: number | null;
   messages: { time: number; level: string; text: string }[];
+  version: string;
+  preview: {
+    time: number;
+    failed: number;
+    albums: { title: string; new: boolean; add: number | null; matched: number }[];
+  } | null;
   session: {
     uploaded: number | null;
     refresh: { time: number; ok: boolean; renewed: number | null } | null;
@@ -30,6 +36,7 @@ export type Album = {
   found: number | null;
   total: number | null;
   error: string | null;
+  missing: { key: string | null; time: number | null }[];
   enabled: boolean;
 };
 export type Smtp = {
@@ -59,6 +66,13 @@ export type Settings = {
   has_cookies: boolean;
   username: string;
 };
+
+/** 90 -> "1 min", 7200 -> "2 h", 200000 -> "2 days" */
+export function age(seconds: number) {
+  if (seconds < 3600) return `${Math.max(0, Math.floor(seconds / 60))} min`;
+  if (seconds < 172800) return `${Math.floor(seconds / 3600)} h`;
+  return `${Math.floor(seconds / 86400)} days`;
+}
 
 export let onSignedOut = () => {};
 export const whenSignedOut = (handler: () => void) => {

@@ -16,8 +16,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from . import __version__, store
 from . import account as accounts
-from . import store
 
 SESSION = "gpia_session"
 SESSION_SECONDS = 30 * 24 * 3600
@@ -239,6 +239,8 @@ def create_app(runner, account, static=None, worker=True):
             "last_run": state.get("last_run"),
             "next_run": runner.next_run or None,
             "messages": list(runner.messages.lines)[::-1],
+            "preview": state.get("preview"),
+            "version": __version__,
             "session": {"uploaded": runner.settings.get().get("cookies_uploaded"),
                         "refresh": state.get("refresh"), "signed_out_since": state.get("signed_out_since")},
         }
@@ -256,7 +258,7 @@ def create_app(runner, account, static=None, worker=True):
         listed = runner.state.get().get("info", {})
         return [
             {"key": key, "title": a["title"], "count": a.get("count"), "found": a.get("found"),
-             "total": a.get("total"), "error": a.get("error"),
+             "total": a.get("total"), "error": a.get("error"), "missing": a.get("missing", []),
              "enabled": settings["albums"].get(
                  key, settings["include_new"] and a["title"] not in settings["excluded_names"])}
             for key, a in listed.items() if a["title"]

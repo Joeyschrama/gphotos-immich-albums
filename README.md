@@ -1,7 +1,9 @@
 # <img src="frontend/public/icon.svg" width="40" align="top" alt=""> GPhotos Immich Albums
 
-**Sync your Google Photos albums to [Immich](https://immich.app): organise once, get the same albums in both.**
+**Keep your [Immich](https://immich.app) albums in step with your Google Photos albums, private albums included,
+without sharing links, Takeout exports or uploading anything twice.**
 
+[![CI](https://github.com/Creativesz/gphotos-immich-albums/actions/workflows/ci.yml/badge.svg)](https://github.com/Creativesz/gphotos-immich-albums/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Immich 3.x](https://img.shields.io/badge/Immich-3.x-4250af)
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ed)
@@ -21,6 +23,14 @@ It does **not** copy photos.
 > cookies**. It can stop working at any time and may not be allowed by Google's terms. Those cookies give broad
 > access to your Google account, so run this only on a server you control. Use at your own risk.
 
+## Is this the tool you need?
+
+| You want to | Use |
+|---|---|
+| Keep **your own** Google Photos albums, also private ones, mirrored into Immich while the files are already there | **this tool** |
+| Copy photos from **shared album links** into Immich | [gPhotos2Immich](https://github.com/warreth/gPhotos2Immich) |
+| Move your whole library over **once** with Google Takeout | [immich-go](https://github.com/simulot/immich-go) |
+
 ## Contents
 
 - [Features](#features)
@@ -32,6 +42,7 @@ It does **not** copy photos.
 - [Updating, backup and removal](#updating-backup-and-removal)
 - [Troubleshooting](#troubleshooting)
 - [Security](#security)
+- [Questions](#questions)
 - [Limitations](#limitations)
 - [Development](#development)
 - [Contributing](#contributing)
@@ -42,7 +53,8 @@ It does **not** copy photos.
 - Setup wizard on first start, no config files to write
 - Dashboard with runs, durations, errors and changes per day
 - Choose per album what is synchronised
-- Preview a run without changing anything
+- Preview a run: which albums would be created and how many photos added
+- See per album which photos are not in Immich yet
 - Optionally follows album renames
 - Keeps the Google session alive and shows how old your cookies are
 - E-mail alerts you can switch on or off: choose what triggers them, how often to remind, and an optional summary
@@ -86,6 +98,7 @@ In Immich, open **Account Settings → API Keys → New API Key** and select:
 | `album.create` | creating missing albums |
 | `albumAsset.create` | adding photos to albums |
 | `album.update` | only if you want renames to be followed |
+| `asset.read` | optional: lets the preview count the new photos for existing albums |
 
 Copy the key; Immich shows it only once. Use the account that owns the photos.
 
@@ -101,8 +114,11 @@ mkdir -m 700 data
 If `id -u` and `id -g` are not `1000`, set `PUID` and `PGID` in `.env`. Then:
 
 ```sh
-docker compose up -d --build
+docker compose up -d
 ```
+
+This starts the released image (`linux/amd64` and `linux/arm64`). To run your own checkout instead, use
+`docker compose up -d --build`.
 
 Check that it runs with `docker compose ps`.
 
@@ -222,7 +238,8 @@ Renames are followed for albums that have been synchronised at least once by thi
 
 ```sh
 git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
 
 Everything the tool remembers is in `./data` (settings, cookies, state). It contains secrets, so protect any
@@ -262,6 +279,24 @@ Start with the **Status** page or `docker compose logs --tail 50`.
   listens on localhost.
 
 Found a vulnerability? Report it privately, see the [security policy](SECURITY.md).
+
+## Questions
+
+**Does it upload, delete or move photos?** No. It only creates albums and adds files that Immich already has.
+
+**Does it need a shared album link?** No. It reads your own album list, so private albums work too.
+
+**Where do my cookies and API key go?** They stay in `./data` on your server. The tool talks to Google and to your
+Immich, to your mail server if you set one up, and to the heartbeat address if you set one. Nothing else.
+
+**How long do the cookies last?** With a Firefox export and the automatic refresh, weeks in our use. Google decides,
+so there is no guarantee.
+
+**Why are some photos not found?** Immich holds a different file, for example a re-encoded copy. See
+[Limitations](#limitations).
+
+**Was AI used to build this?** Yes, the code was written largely with an AI assistant (Claude), directed and tried
+out by the maintainer on a real installation. Reviews and bug reports are welcome.
 
 ## Limitations
 

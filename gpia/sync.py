@@ -18,6 +18,7 @@ from pathlib import Path
 GOOGLE = "https://photos.google.com"
 ROTATE = "https://accounts.google.com/RotateCookies"
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) gphotos-immich-albums"
+MISSING_KEPT = 100  # per album, for the web page; state.json is rewritten often
 log = logging.getLogger("sync")
 
 
@@ -49,7 +50,8 @@ def parse_albums(data):
 
 
 def parse_items(data):
-    return [{"dedup_key": get(row, 3)} for row in get(data, 1) or []], get(data, 2)
+    items = [{"dedup_key": get(row, 3), "media_key": get(row, 0), "time": get(row, 2)} for row in get(data, 1) or []]
+    return items, get(data, 2)
 
 
 def sha1_hex(dedup_key):
@@ -167,8 +169,23 @@ class Immich:
             raise RuntimeError(f"Immich {method} {path}: HTTP {error.code} {detail}") from None
 
     def albums(self):
-        """Own albums by name. Immich lists newest first, so the oldest of equal names wins."""
-        return {a["albumName"]: a["id"] for a in self.request("GET", "/albums?isOwned=true")}
+        """Own albums as {id: name}, newest first."""
+        return {a["id"]: a["albumName"] for a in self.request("GET", "/albums?isOwned=true")}
+
+    def album_assets(self, album_id):
+        """The asset ids in an album, or None if the API key lacks asset.read (only the preview asks for it)."""
+        ids, page = set(), 1
+        while page:
+            try:
+                assets = self.request("POST", "/search/metadata",
+                                      {"albumIds": [album_id], "page": int(page), "size": 1000})["assets"]
+            except RuntimeError as error:
+                if "HTTP 403" in str(error):
+                    return None
+                raise
+            ids.update(a["id"] for a in assets["items"])
+            page = assets.get("nextPage")
+        return ids
 
     def find(self, checksums):
         found = {}
@@ -208,10 +225,22 @@ def renamable(key, title, existing, info):
     return None if shared else link
 
 
-def sync_once(google, immich, state, full, wanted, dry_run, info, follow_renames=False, stats=None):
+def checksums_of(items):
+    """{checksum: item}, plus how many items have no usable checksum."""
+    good, bad = {}, 0
+    for item in items:
+        try:
+            good[sha1_hex(item["dedup_key"])] = item
+        except (ValueError, TypeError):  # binascii.Error is a ValueError
+            bad += 1
+    return good, bad
+
+
+def sync_once(google, immich, state, full, wanted, dry_run, info, follow_renames=False, stats=None, plan=None):
     """Sync wanted albums that changed (all if full). Returns the number of failed albums.
 
     state maps album key to its last synced version. info collects what the web page shows per album.
+    A dry run lists in plan what a real run would do.
     """
     albums = google.albums()
     if not albums:
@@ -221,7 +250,8 @@ def sync_once(google, immich, state, full, wanted, dry_run, info, follow_renames
         del info[key]
     for album in albums:
         info.setdefault(album["key"], {}).update(title=album["title"], count=album["count"])
-    existing = immich.albums()
+    immich_albums = immich.albums()
+    existing = {name: i for i, name in immich_albums.items()}  # the oldest of equal names wins
     stats = collections.Counter() if stats is None else stats
     failures = 0
     for album in albums:
@@ -245,25 +275,40 @@ def sync_once(google, immich, state, full, wanted, dry_run, info, follow_renames
             items = google.items(key)
             if album["count"] and not items:
                 raise RuntimeError("no items read: the API probably changed")
-            checksums = list({sha1_hex(i["dedup_key"]) for i in items})
-            found = immich.find(checksums)
-            asset_ids = [r["assetId"] for r in found.values() if not r.get("isTrashed")]
-            target = "existing album" if title in existing else "new album"
-            if not asset_ids:
-                target = "nothing to add"
+            by_checksum, bad = checksums_of(items)
+            if items and not by_checksum:
+                raise RuntimeError("no usable checksums: the API probably changed")
+            if bad:
+                log.warning("%s: %d item(s) without a usable checksum skipped", title, bad)
+            found = immich.find(list(by_checksum))
+            matched = {c for c, r in found.items() if not r.get("isTrashed")}
+            asset_ids = [found[c]["assetId"] for c in by_checksum if c in matched]
+            # the album synced before, even if it was renamed in Immich; otherwise the one with this name
+            link = info[key].get("link")
+            linked = link["id"] if link and link["name"] == title and link["id"] in immich_albums else None
+            new = not linked and title not in existing
+            album_id = linked or existing.get(title)
+            target = "nothing to add" if not asset_ids else "new album" if new else "existing album"
             log.info("%s%s: %d of %d in Immich (%s)", "[preview] " if dry_run else "", title,
-                     len(asset_ids), len(checksums), target)
-            info[key].update(found=len(asset_ids), total=len(checksums), error=None)
+                     len(asset_ids), len(by_checksum), target)
+            missing = [{"key": i.get("media_key"), "time": i.get("time")}
+                       for c, i in by_checksum.items() if c not in matched]
+            missing.sort(key=lambda m: m["time"] or 0, reverse=True)
+            info[key].update(found=len(asset_ids), total=len(by_checksum), error=None, missing=missing[:MISSING_KEPT])
             if dry_run:
                 if asset_ids:
+                    present = set() if new or album_id is None else immich.album_assets(album_id)
+                    add = None if present is None else len(set(asset_ids) - present)
+                    if plan is not None and (new or add != 0):
+                        plan.append({"title": title, "new": new, "add": add, "matched": len(asset_ids)})
                     existing.setdefault(title, None)
                 continue
             if asset_ids:
-                if title not in existing:
-                    existing[title] = immich.create_album(title)
+                if new:
+                    album_id = existing[title] = immich.create_album(title)
                     stats["created"] += 1
-                stats["added"] += immich.add(existing[title], asset_ids)
-                info[key]["link"] = {"id": existing[title], "name": title}
+                stats["added"] += immich.add(album_id, asset_ids)
+                info[key]["link"] = {"id": album_id, "name": title}
             state[key] = version
         except Exception as error:  # one broken album must not block the others
             failures += 1

@@ -92,10 +92,16 @@ legend { font-weight: 550; margin-bottom: .5rem; padding: 0; }
 
 .messages { max-height: 24rem; overflow: auto; font-size: .93rem; overflow-wrap: anywhere; }
 .messages li { display: grid; grid-template-columns: 6.5rem 1fr; gap: .5rem; padding: .35rem 0; border-top: 1px solid var(--line); }
+.messages li.day { display: block; font-weight: 600; }
+.changes { max-height: 18rem; overflow: auto; font-size: .93rem; }
+.changes li { display: flex; justify-content: space-between; gap: 1rem; padding: .35rem 0; border-top: 1px solid var(--line); }
 .messages time { color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .albums li { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; padding: .65rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .albums li > span { text-align: right; font-variant-numeric: tabular-nums; }
+.albums details { grid-column: 1 / -1; font-size: .9rem; }
+.albums details summary { margin: 0; color: var(--muted); }
+.albums details li { display: block; border: 0; padding: .15rem 0; }
 .albums meter { grid-column: 1 / -1; width: 100%; height: 4px; border: 0; background: var(--line); border-radius: 2px; }
 .albums meter::-webkit-meter-bar { height: 4px; border: 0; background: var(--line); border-radius: 2px; }
 .albums meter::-webkit-meter-optimum-value { background: var(--series); border-radius: 2px; }
@@ -127,6 +133,11 @@ legend { font-weight: 550; margin-bottom: .5rem; padding: 0; }
 .chart > div:hover { background: color-mix(in srgb, var(--muted) 18%, transparent); }
 .chart span { width: 100%; min-height: 2px; background: var(--series); border-radius: 4px 4px 0 0; }
 .chart.critical span { background: var(--critical); }
+.chart span.cut { border-radius: 0; border-top: 3px dashed var(--surface); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 0 1rem; }
+.reason { white-space: normal; min-width: 12rem; font-size: .85rem; }
+footer { padding-bottom: 1.5rem; font-size: .85rem; }
+footer a { color: inherit; }
 .axis { display: flex; justify-content: space-between; font-size: .8rem; }
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }

@@ -24,7 +24,8 @@ class Google:
         return [{"key": "k-" + t, "title": t, "count": len(f), "modified": 1} for t, f in self.albums_data.items()]
 
     def items(self, album_key):
-        return [{"dedup_key": key(n)} for n in self.albums_data[album_key[2:]]]
+        return [{"dedup_key": key(n), "media_key": n, "time": 1_750_000_000_000 + i * 3_600_000}
+                for i, n in enumerate(self.albums_data[album_key[2:]])]
 
     def save_cookies(self):
         pass
@@ -57,6 +58,9 @@ class Immich:
 
     def albums(self):
         return {}
+
+    def album_assets(self, album_id):
+        return set()
 
     def find(self, checksums):
         known = {hashlib.sha1(n.encode()).hexdigest(): n for n in "ac"}

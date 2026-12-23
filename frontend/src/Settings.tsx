@@ -65,7 +65,7 @@ export function ImmichForm({ settings, reload }: Props) {
         <input type="password" autoComplete="off" placeholder={settings.has_api_key ? "saved — leave empty to keep" : ""}
           value={key} onChange={(e) => setKey(e.target.value)} />
       </label>
-      <p className="muted">Needs asset.upload, album.read, album.create and albumAsset.create; album.update to follow renames.</p>
+      <p className="muted">Needs asset.upload, album.read, album.create and albumAsset.create; album.update to follow renames, asset.read for a more exact preview.</p>
       <div className="row">
         <button className="primary">Save</button>
         <button type="button" onClick={() => act("Connection works.", () => api("/settings/immich/test", "POST", body))}>
@@ -166,6 +166,9 @@ export function MailForm({ settings, reload }: Props) {
         <span>Send e-mail</span>
       </label>
       {!options.enabled && <p className="muted">No messages are sent. Your mail settings are kept.</p>}
+      {options.enabled && !(settings.smtp.host && settings.smtp.recipient) && (
+        <p className="busy">Alerts are on, but nothing is sent until a mail server and a recipient are saved below.</p>
+      )}
       <div hidden={!options.enabled}>
       <fieldset>
         <legend>Send a message when</legend>

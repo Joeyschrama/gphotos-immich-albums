@@ -152,6 +152,29 @@ class SessionTest(Case):
         self.runner.keep_alive()
         self.assertFalse(self.runner.state.get()["refresh"]["ok"])
 
+    def test_one_failed_sign_in_is_retried_before_giving_up(self):
+        fakes.Google.signed_in = False
+        self.runner.run()
+        self.assertFalse(self.runner.state.get()["last_run"]["signed_out"])
+        self.assertEqual(self.runner.wait_after_run(), service.RETRY_SIGN_IN)
+        self.runner.keep_alive()
+        self.assertEqual(fakes.Session.refreshes, 1)  # still being kept alive
+        self.runner.run()
+        self.assertTrue(self.runner.state.get()["last_run"]["signed_out"])
+        self.assertEqual(self.runner.wait_after_run(), 3600)
+
+    def test_new_cookies_end_the_signed_out_state_even_if_an_album_fails(self):
+        fakes.Google.signed_in = False
+        self.runner.run()
+        self.runner.run()
+        fakes.Google.signed_in = True
+        self.runner.google = type("Broken", (fakes.Google,), {"items": lambda self, key: []})
+        self.runner.run()
+        state = self.runner.state.get()
+        self.assertFalse(state["last_run"]["ok"])
+        self.assertNotIn("signed_out_since", state)
+        self.assertEqual(state["last_full"], self.now)
+
     def test_no_refresh_for_a_dead_session(self):
         fakes.Google.signed_in = False
         self.runner.run()

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, RunRecord, Status } from "./api";
+import { age, api, RunRecord, Status } from "./api";
 
 const DAYS = 30;
 
@@ -27,32 +27,29 @@ function Chart({ title, days, value, unit = "", tone = "series" }: {
   title: string; days: Day[]; value: (d: Day) => number; unit?: string; tone?: "series" | "critical";
 }) {
   const [picked, setPicked] = useState<Day>();
-  const max = Math.max(1, ...days.map(value));
+  const [highest, second = 0] = days.map(value).sort((a, b) => b - a);
+  // one outlier (usually the first sync) would flatten every other day, so its bar is cut off
+  const max = Math.max(1, second > 0 && highest > Math.max(10, second * 3) ? Math.ceil(second * 1.25) : highest);
   const total = days.reduce((t, d) => t + value(d), 0);
   return (
     <section className="panel">
       <h2>{title}</h2>
       <p className="muted readout">
-        {picked ? `${picked.label}: ${value(picked)}${unit}` : total ? `Highest day: ${max}${unit}` : "Nothing in the last 30 days"}
+        {picked ? `${picked.label}: ${value(picked)}${unit}` : total ? `Highest day: ${highest}${unit}${highest > max ? " (bar cut off)" : ""}` : "Nothing in the last 30 days"}
       </p>
       <div className={"chart " + tone} role="img" aria-label={`${title}, last ${DAYS} days. The table below has the numbers.`}
         onMouseLeave={() => setPicked(undefined)}>
         {days.map((d) => (
           <div key={d.label} onMouseEnter={() => setPicked(d)} onClick={() => setPicked(d)}>
-            {value(d) > 0 && <span style={{ height: `${(value(d) / max) * 100}%` }} />}
+            {value(d) > 0 && (
+              <span className={value(d) > max ? "cut" : ""} style={{ height: `${Math.min(1, value(d) / max) * 100}%` }} />
+            )}
           </div>
         ))}
       </div>
       <div className="axis muted"><span>{days[0].label}</span><span>today</span></div>
     </section>
   );
-}
-
-/** 90 -> "1 min", 7200 -> "2 h", 200000 -> "2 days" */
-function age(seconds: number) {
-  if (seconds < 3600) return `${Math.max(0, Math.floor(seconds / 60))} min`;
-  if (seconds < 172800) return `${Math.floor(seconds / 3600)} h`;
-  return `${Math.floor(seconds / 86400)} days`;
 }
 
 /** How long the uploaded cookies have lasted, and whether keeping them alive works. */
@@ -116,9 +113,13 @@ export function Dashboard({ running, session }: { running: string | null; sessio
       </dl>
       <GoogleSession session={session} />
       <Chart title="Photos added per day" days={days} value={(d) => d.added} />
-      <Chart title="Albums created or renamed per day" days={days} value={(d) => d.albums} />
-      <Chart title="Failed runs per day" days={days} value={(d) => d.failed} tone="critical" />
-      <Chart title="Average run duration per day" days={days} value={(d) => d.duration} unit=" s" />
+      <div className="pair">
+        <Chart title="Albums created or renamed" days={days} value={(d) => d.albums} />
+        <Chart title="Average run duration" days={days} value={(d) => d.duration} unit=" s" />
+      </div>
+      {days.some((d) => d.failed) && (
+        <Chart title="Failed runs per day" days={days} value={(d) => d.failed} tone="critical" />
+      )}
       <section className="panel">
         <h2>Latest runs</h2>
         <div className="scroll">
@@ -128,7 +129,10 @@ export function Dashboard({ running, session }: { running: string | null; sessio
               {runs.slice(-20).reverse().map((r) => (
                 <tr key={r.time}>
                   <td>{new Date(r.time * 1000).toLocaleString()}</td>
-                  <td className={r.ok ? "good" : "bad"} title={r.error ?? ""}>{r.ok ? "✓ OK" : "✗ Failed"}</td>
+                  <td className={r.ok ? "good" : "bad"}>
+                    {r.ok ? "✓ OK" : "✗ Failed"}
+                    {r.error && <div className="reason">{r.error}</div>}
+                  </td>
                   <td>{r.duration} s</td><td>{r.checked}</td><td>{r.added}</td><td>{r.failed}</td>
                 </tr>
               ))}
