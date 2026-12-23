@@ -3,7 +3,7 @@
 **Keep your [Immich](https://immich.app) albums in step with your Google Photos albums, private albums included,
 without sharing links, Takeout exports or uploading anything twice.**
 
-[![CI](https://github.com/Creativesz/gphotos-immich-albums/actions/workflows/ci.yml/badge.svg)](https://github.com/Creativesz/gphotos-immich-albums/actions/workflows/ci.yml)
+[![CI](https://github.com/Joeyschrama/gphotos-immich-albums/actions/workflows/ci.yml/badge.svg)](https://github.com/Joeyschrama/gphotos-immich-albums/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Immich 3.x](https://img.shields.io/badge/Immich-3.x-4250af)
 ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ed)
@@ -105,7 +105,7 @@ Copy the key; Immich shows it only once. Use the account that owns the photos.
 ### Step 2: download and start
 
 ```sh
-git clone https://github.com/Creativesz/gphotos-immich-albums.git
+git clone https://github.com/Joeyschrama/gphotos-immich-albums.git
 cd gphotos-immich-albums
 cp .env.example .env
 mkdir -m 700 data

@@ -5,7 +5,7 @@ Bug reports, ideas and pull requests are welcome. By taking part you agree to th
 
 ## Reporting a problem
 
-Open an [issue](https://github.com/Creativesz/gphotos-immich-albums/issues/new/choose). Log lines help a lot,
+Open an [issue](https://github.com/Joeyschrama/gphotos-immich-albums/issues/new/choose). Log lines help a lot,
 but remove album names, addresses and anything secret first. **Never post your cookies file or API key.**
 
 Security problems go through the [security policy](SECURITY.md), not a public issue.

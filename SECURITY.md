@@ -7,7 +7,7 @@ Only the latest commit on `main` gets fixes. Update with `git pull` and `docker 
 ## Reporting a vulnerability
 
 Please **do not open a public issue**. Use
-[Report a vulnerability](https://github.com/Creativesz/gphotos-immich-albums/security/advisories/new), which is
+[Report a vulnerability](https://github.com/Joeyschrama/gphotos-immich-albums/security/advisories/new), which is
 private.
 
 Include what an attacker needs (network access, a login, access to the server), the steps to reproduce and the
