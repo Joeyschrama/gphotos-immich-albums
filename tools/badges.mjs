@@ -33,6 +33,17 @@ const metrics = {
     cache ??= await releases();
     return short(cache.flatMap((r) => r.assets).reduce((sum, a) => sum + a.download_count, 0));
   },
+  // GitHub shows the downloads of the Docker image on its package page, but has no API for them.
+  'image-downloads': async () => {
+    const name = repo.split('/')[1];
+    const res = await fetch(`https://github.com/${repo}/pkgs/container/${name}`);
+    const count = (await res.text()).match(/Total downloads<\/span>\s*<h3 title="([\d,]+)"/)?.[1];
+    if (!count) {
+      console.log(`::warning::No download count on the package page (${res.status})`);
+      return null;
+    }
+    return short(Number(count.replaceAll(',', '')));
+  },
   release: async () => {
     cache ??= await releases();
     return cache.find((r) => !r.prerelease)?.tag_name || 'none yet';
@@ -66,6 +77,7 @@ function svg({ label, value, color }) {
 fs.mkdirSync(out, { recursive: true });
 for (const badge of config.badges) {
   const value = badge.value ?? await metrics[badge.metric]();
+  if (value === null) continue; // Keep the badge that was drawn last time.
   fs.writeFileSync(path.join(out, `${badge.file}.svg`), svg({ ...badge, value }));
   console.log(`${badge.label}: ${value}`);
 }

@@ -2,6 +2,7 @@
   "labelColor": "#1f2937",
   "badges": [
     { "file": "release", "label": "release", "metric": "release", "color": "#4250af" },
+    { "file": "downloads", "label": "downloads", "metric": "image-downloads", "color": "#8b9bff" },
     { "file": "stars", "label": "stars", "metric": "stars", "color": "#f2c14e" },
     { "file": "license", "label": "license", "value": "MIT", "color": "#2563eb" },
     { "file": "immich", "label": "Immich", "value": "3.x", "color": "#4250af" },
