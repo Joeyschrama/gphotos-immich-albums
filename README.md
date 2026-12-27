@@ -5,6 +5,7 @@ without sharing links, Takeout exports or uploading anything twice.**
 
 <p>
   <a href="https://github.com/Joeyschrama/gphotos-immich-albums/releases/latest"><img src="https://raw.githubusercontent.com/Joeyschrama/gphotos-immich-albums/badges/release.svg" alt="Latest release"></a>
+  <a href="https://github.com/Joeyschrama/gphotos-immich-albums/pkgs/container/gphotos-immich-albums"><img src="https://raw.githubusercontent.com/Joeyschrama/gphotos-immich-albums/badges/downloads.svg" alt="Number of downloads of the Docker image"></a>
   <a href="https://github.com/Joeyschrama/gphotos-immich-albums/stargazers"><img src="https://raw.githubusercontent.com/Joeyschrama/gphotos-immich-albums/badges/stars.svg" alt="Number of stars"></a>
   <a href="https://github.com/Joeyschrama/gphotos-immich-albums/actions/workflows/ci.yml"><img src="https://github.com/Joeyschrama/gphotos-immich-albums/actions/workflows/ci.yml/badge.svg?branch=main" height="28" alt="CI status"></a>
   <a href="LICENSE"><img src="https://raw.githubusercontent.com/Joeyschrama/gphotos-immich-albums/badges/license.svg" alt="MIT license"></a>
