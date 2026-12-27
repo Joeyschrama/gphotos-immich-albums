@@ -3,11 +3,15 @@
 **Keep your [Immich](https://immich.app) albums in step with your Google Photos albums, private albums included,
 without sharing links, Takeout exports or uploading anything twice.**
 
-[![CI](https://github.com/Joeyschrama/gphotos-immich-albums/actions/workflows/ci.yml/badge.svg)](https://github.com/Joeyschrama/gphotos-immich-albums/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-![Immich 3.x](https://img.shields.io/badge/Immich-3.x-4250af)
-![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ed)
-![Self-hosted](https://img.shields.io/badge/self--hosted-yes-success)
+<p>
+  <a href="https://github.com/Joeyschrama/gphotos-immich-albums/releases/latest"><img src="https://raw.githubusercontent.com/Joeyschrama/gphotos-immich-albums/badges/release.svg" alt="Latest release"></a>
+  <a href="https://github.com/Joeyschrama/gphotos-immich-albums/stargazers"><img src="https://raw.githubusercontent.com/Joeyschrama/gphotos-immich-albums/badges/stars.svg" alt="Number of stars"></a>
+  <a href="https://github.com/Joeyschrama/gphotos-immich-albums/actions/workflows/ci.yml"><img src="https://github.com/Joeyschrama/gphotos-immich-albums/actions/workflows/ci.yml/badge.svg?branch=main" height="28" alt="CI status"></a>
+  <a href="LICENSE"><img src="https://raw.githubusercontent.com/Joeyschrama/gphotos-immich-albums/badges/license.svg" alt="MIT license"></a>
+  <img src="https://raw.githubusercontent.com/Joeyschrama/gphotos-immich-albums/badges/immich.svg" alt="Immich 3.x">
+  <img src="https://raw.githubusercontent.com/Joeyschrama/gphotos-immich-albums/badges/docker.svg" alt="Docker Compose">
+  <img src="https://raw.githubusercontent.com/Joeyschrama/gphotos-immich-albums/badges/self-hosted.svg" alt="Self-hosted">
+</p>
 
 Add a photo to an album in Google Photos and this tool adds the same file to the album with the same name in
 Immich, creating the album if needed. Private albums included. It is a self-hosted Docker container that you set
